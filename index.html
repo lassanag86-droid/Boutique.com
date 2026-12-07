@@ -1,1 +1,145 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boutique de savons</title>
+<style>
+  :root { --principale: #F5C400; --secondaire: #111111; --fond: #FFFBEA; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: var(--fond); color: var(--secondaire); }
+  header { background: var(--secondaire); color: var(--principale); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 20px; }
+  .btn-panier { background: var(--principale); color: var(--secondaire); border: none; padding: 9px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 15px; }
+  .hero { background: var(--principale); text-align: center; padding: 40px 20px; }
+  .hero h2 { font-size: 28px; }
+  main { max-width: 1000px; margin: auto; padding: 25px 15px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
+  .carte { background: white; border: 2px solid var(--secondaire); border-radius: 12px; padding: 14px; text-align: center; }
+  .carte img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; background: #eee; }
+  .carte h3 { margin: 10px 0 4px; font-size: 17px; }
+  .carte p { font-size: 14px; }
+  .prix { font-weight: bold; margin: 8px 0; }
+  .ajouter { background: var(--secondaire); color: var(--principale); border: none; padding: 9px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; width: 100%; }
+  #fond { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 9; }
+  #panier { position: fixed; top: 0; right: -100%; width: 100%; max-width: 400px; height: 100%; background: white; z-index: 10; padding: 20px; overflow-y: auto; transition: right .3s; }
+  #panier.ouvert { right: 0; }
+  #panier h2 { margin-bottom: 15px; }
+  .ligne { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; padding: 10px 0; gap: 8px; }
+  .ligne .nom { flex: 1; font-size: 14px; }
+  .qte button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--secondaire); background: white; cursor: pointer; font-weight: bold; }
+  .qte span { margin: 0 6px; }
+  .total { font-size: 20px; font-weight: bold; margin: 15px 0; display: flex; justify-content: space-between; }
+  #panier input, #panier textarea { width: 100%; padding: 10px; margin-bottom: 8px; border: 1px solid #aaa; border-radius: 8px; font-size: 14px; }
+  .payer { background: var(--principale); color: var(--secondaire); border: 2px solid var(--secondaire); padding: 13px; border-radius: 25px; font-weight: bold; font-size: 16px; cursor: pointer; width: 100%; }
+  .fermer { float: right; background: none; border: none; font-size: 26px; cursor: pointer; }
+  .vide { text-align: center; color: #777; padding: 30px 0; }
+  footer { background: var(--secondaire); color: white; text-align: center; padding: 20px; margin-top: 30px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="titre-boutique">NOM DE LA BOUTIQUE</h1>
+  <button class="btn-panier" onclick="ouvrirPanier()">Panier (<span id="compteur">0</span>)</button>
+</header>
+
+<div class="hero"><h2>Savons naturels fabriqués à la main</h2></div>
+
+<main><div class="grille" id="catalogue"></div></main>
+
+<footer id="pied"></footer>
+
+<div id="fond" onclick="fermerPanier()"></div>
+<aside id="panier">
+  <button class="fermer" onclick="fermerPanier()">×</button>
+  <h2>Mon panier</h2>
+  <div id="lignes"></div>
+  <div class="total"><span>Total</span><span id="total">0</span></div>
+  <input id="nom" placeholder="Votre nom">
+  <input id="tel" placeholder="Votre téléphone" type="tel">
+  <textarea id="adresse" rows="2" placeholder="Adresse de livraison"></textarea>
+  <button class="payer" onclick="payer()">Payer ma commande</button>
+</aside>
+
+<script>
+// ====== 1. A CHANGER POUR CHAQUE CLIENT ======
+const BOUTIQUE = "NOM DE LA BOUTIQUE";
+const WHATSAPP = "221770000000";           // numéro du client, sans le + ni espaces
+const LIEN_PAIEMENT = "";                  // lien Wave / PayDunya / CinetPay (laisser vide = commande WhatsApp seulement)
+const DEVISE = "FCFA";
+
+// ====== 2. LISTE DES PRODUITS (une ligne par produit) ======
+const PRODUITS = [
+  { id: 1, nom: "Savon au karité",  description: "Hydratant et doux",  prix: 1500, image: "savon1.jpg" },
+  { id: 2, nom: "Savon au charbon", description: "Purifie la peau",    prix: 2000, image: "savon2.jpg" },
+  { id: 3, nom: "Savon au curcuma", description: "Éclat et douceur",   prix: 2500, image: "savon3.jpg" },
+  { id: 4, nom: "Savon au miel",    description: "Nourrit en profondeur", prix: 1800, image: "savon4.jpg" }
+];
+
+// ====== 3. LOGIQUE DU PANIER (ne pas toucher) ======
+let panier = JSON.parse(localStorage.getItem("panier") || "{}");
+const fmt = n => n.toLocaleString("fr-FR") + " " + DEVISE;
+
+document.getElementById("titre-boutique").textContent = BOUTIQUE;
+document.getElementById("pied").textContent = "© 2026 " + BOUTIQUE + " - Tous droits réservés";
+
+function afficherCatalogue() {
+  document.getElementById("catalogue").innerHTML = PRODUITS.map(p => `
+    <div class="carte">
+      <img src="${p.image}" alt="${p.nom}">
+      <h3>${p.nom}</h3>
+      <p>${p.description}</p>
+      <p class="prix">${fmt(p.prix)}</p>
+      <button class="ajouter" onclick="ajouter(${p.id})">Ajouter au panier</button>
+    </div>`).join("");
+}
+
+function sauver() { localStorage.setItem("panier", JSON.stringify(panier)); afficherPanier(); }
+function ajouter(id) { panier[id] = (panier[id] || 0) + 1; sauver(); ouvrirPanier(); }
+function changer(id, delta) { panier[id] = (panier[id] || 0) + delta; if (panier[id] <= 0) delete panier[id]; sauver(); }
+
+function totalPanier() {
+  return PRODUITS.reduce((s, p) => s + (panier[p.id] || 0) * p.prix, 0);
+}
+
+function afficherPanier() {
+  const items = PRODUITS.filter(p => panier[p.id]);
+  document.getElementById("compteur").textContent = items.reduce((s, p) => s + panier[p.id], 0);
+  document.getElementById("lignes").innerHTML = items.length ? items.map(p => `
+    <div class="ligne">
+      <div class="nom">${p.nom}<br>${fmt(p.prix)}</div>
+      <div class="qte"><button onclick="changer(${p.id},-1)">-</button><span>${panier[p.id]}</span><button onclick="changer(${p.id},1)">+</button></div>
+      <strong>${fmt(p.prix * panier[p.id])}</strong>
+    </div>`).join("") : '<p class="vide">Votre panier est vide</p>';
+  document.getElementById("total").textContent = fmt(totalPanier());
+}
+
+function ouvrirPanier() { document.getElementById("panier").classList.add("ouvert"); document.getElementById("fond").style.display = "block"; }
+function fermerPanier() { document.getElementById("panier").classList.remove("ouvert"); document.getElementById("fond").style.display = "none"; }
+
+function payer() {
+  const nom = document.getElementById("nom").value.trim();
+  const tel = document.getElementById("tel").value.trim();
+  const adresse = document.getElementById("adresse").value.trim();
+  if (!totalPanier()) { alert("Votre panier est vide."); return; }
+  if (!nom || !tel || !adresse) { alert("Merci de remplir votre nom, téléphone et adresse."); return; }
+
+  const detail = PRODUITS.filter(p => panier[p.id]).map(p => `- ${panier[p.id]} x ${p.nom} = ${fmt(p.prix * panier[p.id])}`).join("\n");
+  const message = `Nouvelle commande ${BOUTIQUE}\n\n${detail}\n\nTotal : ${fmt(totalPanier())}\n\nClient : ${nom}\nTéléphone : ${tel}\nAdresse : ${adresse}`;
+
+  // La commande part sur le WhatsApp du vendeur
+  window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(message), "_blank");
+
+  // Puis le client est envoyé vers le paiement
+  if (LIEN_PAIEMENT) { window.location.href = LIEN_PAIEMENT; }
+
+  panier = {}; sauver();
+}
+
+afficherCatalogue();
+afficherPanier();
+</script>
+</body>
+</html>
